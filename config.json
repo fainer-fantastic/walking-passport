@@ -1,0 +1,30 @@
+{
+  "title": "Walking Passport",
+  "subtitle": "Every mile we walk, carried across the map.",
+  "startDate": "2026-12-01",
+  "walkers": {
+    "steve": "Steve"
+  },
+  "defaultWalker": "steve",
+  "measure": "miles",
+  "placeTypes": [
+    "Country",
+    "Territory",
+    "UK nation",
+    "US state",
+    "Canadian province",
+    "Canadian territory",
+    "Mexican state",
+    "Continent"
+  ],
+  "dinnerTypes": [
+    "Country",
+    "Territory",
+    "UK nation",
+    "US state",
+    "Canadian province",
+    "Canadian territory",
+    "Mexican state",
+    "Continent"
+  ]
+}

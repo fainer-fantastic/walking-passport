@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walking Passport</title>
+<meta name="description" content="Our walking miles, carried across countries, states and provinces, with a dinner from each place we cross.">
+<meta name="theme-color" content="#f5efe3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141922" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%23b4432e' stroke-width='5'/%3E%3Cpath d='M18 40 L32 18 L46 40' fill='none' stroke='%23b4432e' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="masthead">
+    <p class="eyebrow" id="since">Walking Passport</p>
+    <h1 id="title">Walking Passport</h1>
+    <p class="sub" id="subtitle"></p>
+    <div class="chips who" id="who" role="group" aria-label="Whose passport" hidden></div>
+  </header>
+
+  <section class="hero" aria-label="Running total">
+    <div class="total">
+      <span class="total-num" id="total">0</span>
+      <span class="total-unit" id="total-unit">miles walked</span>
+    </div>
+    <dl class="stats">
+      <div><dt>This week</dt><dd id="week">0</dd></div>
+      <div><dt>Daily average</dt><dd id="pace">0</dd></div>
+      <div><dt>Places crossed</dt><dd id="count">0</dd></div>
+    </dl>
+    <div class="spark" id="spark" aria-label="Miles per day, last 30 days"></div>
+  </section>
+
+  <section class="card journey">
+    <div class="seg" role="tablist" aria-label="Which place to show">
+      <button role="tab" id="tab-next" aria-selected="true">Up next</button>
+      <button role="tab" id="tab-last" aria-selected="false">Just crossed</button>
+    </div>
+    <div class="map" id="map" aria-label="Map"></div>
+    <div class="place" id="place"></div>
+  </section>
+
+  <section class="card board" id="board" hidden aria-label="Family"></section>
+
+  <section class="card" id="dinner-card">
+    <div class="card-head">
+      <h2>Dinners waiting</h2>
+      <button class="btn" id="random-dinner">Pick one at random</button>
+    </div>
+    <p class="muted small" id="dinner-hint"></p>
+    <ul class="dinners" id="dinners"></ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Coming up</h2></div>
+    <ol class="upcoming" id="upcoming"></ol>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Passport stamps</h2>
+      <div class="chips" id="chips" role="group" aria-label="Filter stamps"></div>
+    </div>
+    <div class="stamps" id="stamps"></div>
+    <button class="btn more" id="more-stamps" hidden></button>
+  </section>
+
+  <footer class="foot">
+    <p>Distances are the longest straight line across each place's land. Outlines from Natural Earth. Place notes from Wikipedia, recipes from TheMealDB.</p>
+    <p id="updated"></p>
+  </footer>
+</main>
+
+<div class="celebrate" id="celebrate" hidden>
+  <div class="celebrate-box" role="dialog" aria-modal="true" aria-labelledby="celebrate-title">
+    <p class="eyebrow">New stamp</p>
+    <h2 id="celebrate-title"></h2>
+    <p id="celebrate-text"></p>
+    <button class="btn primary" id="celebrate-ok">Let's eat</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
