@@ -1,7 +1,7 @@
 # Walking Passport
 
 Our walking miles from Apple Health, added up and carried across the map.
-Every time a running total reaches the width of a country, state or province, it earns a passport stamp.
+The journey is a route of countries, territories, states and provinces, one after another. Each place is a leg: walk its full width (on top of the miles that got you through the places before it) and it earns a passport stamp. The route mixes tiny, small and big places, so a quick Vatican City can follow a long Cyprus. The really big ones (the US, Canada, Russia) join the route as the journey goes on, once you've walked a few thousand miles.
 
 Everyone in the family has **their own passport** from their own miles, and the **family passport** adds everyone's miles together. Family stamps are the ones that earn a dinner from that place. A weekly race and a "Together" bar show who walked what.
 
@@ -87,6 +87,18 @@ Tips:
 - Re-sending a day replaces it, so sending the last 7 days every time is safe and fills in any day the phone missed.
 - To load your history, temporarily change step 1 to *the last 90 days* (or more), run it once, then change it back.
 
+#### Optional: count cycling too
+
+Cycling miles count at a fraction of a walking mile (one third by default; see `cyclingWeight` below), so a long ride helps without swamping the walking. The site shows each person's walking and cycling miles separately and uses the weighted total for stamps. In the Shortcut, make the cycling half the same way as the walking half, then send both together:
+
+1. After the walking steps (the Combine Text from step 3), add another **Find Health Samples** with Type **Cycling Distance**, the same filters (last 7 days, **Group By: Day**, oldest first).
+2. Add a second **Repeat with Each** with the same four inner actions as before (date, format `yyyy-MM-dd`, value, then the `"date":"value"` text), and a second **Combine Text** with separator `,`. Use the **Rename** option on the two Combine Text results so you can tell them apart: *Walking* and *Cycling*.
+3. In the final **Text** (step 4), add a `cycling` field:
+   ```
+   {"event_type":"walk","client_payload":{"walker":"steve","days":{ Walking },"cycling":{ Cycling }}}
+   ```
+   If someone never cycles, `"cycling":{}` is fine. Everything else stays the same, and a Shortcut without cycling keeps working.
+
 ### 5. Add the rest of the family
 
 For each person, on your iPhone: open the Shortcut's **⋯** menu → **Share** → **Copy iCloud Link**, and send it to them. On their iPhone they:
@@ -114,9 +126,12 @@ iPhone keeps Health data locked while the phone is locked, so pick a time when y
 | --- | --- |
 | `title`, `subtitle` | The heading on the page |
 | `startDate` | Miles before this date don't count. Set it to the day your journey starts. |
+| `cyclingWeight` | How much one cycling mile counts toward the journey. `0.33` means three cycling miles equal one walking mile. Use `1` to count them equally. |
 | `walkers` | Family members: the name in their Shortcut, and the name to show. `{"steve": "Steve", "jamie": "Jamie"}` |
 | `defaultWalker` | Whose miles they are when a Shortcut doesn't say |
 | `measure` | `"miles"` uses each place's main landmass. `"milesIslands"` includes nearby islands (Japan becomes 1,864 miles instead of 775). |
+| `routeStyle` | `"mixed"` (the default): a shuffled route of tiny, small and big places, with the biggest arriving later. `"smallest-first"`: the old rule, where every place is crossed once your total reaches its width. |
+| `routeSeed` | Which shuffle of the route. Any whole number; change it for a different route. Everyone's passport follows the same route. |
 | `placeTypes` | Which kinds of place give stamps: `Country`, `Territory`, `UK nation`, `US state`, `Canadian province`, `Canadian territory`, `Mexican state`, `Continent` |
 | `dinnerTypes` | Which family stamps go on the "Dinners waiting" list. For fewer dinners, keep just `["Country"]`. |
 
@@ -124,6 +139,7 @@ Edit the file on github.com (pencil icon) and commit; the site republishes itsel
 
 ## Good to know
 
+- If several phones send at nearly the same moment, GitHub may skip a run that was waiting in line. Nothing is lost for good: each Shortcut re-sends the last 7 days, so the next day's run fills the gap.
 - The buttons at the top switch between the family passport and each person's. Each person can bookmark their own: `…/walking-passport/?who=jamie`.
 - Each passport celebrates its own new stamps the next time you open it. Dinners come from the family passport only.
 - "Dinner done" ticks are saved in each phone's browser, so each family member's phone keeps its own.

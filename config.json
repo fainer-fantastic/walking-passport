@@ -7,8 +7,9 @@
   },
   "defaultWalker": "steve",
   "measure": "miles",
+  "cyclingWeight": 0.33,
   "routeStyle": "mixed",
-"routeSeed": 3,
+  "routeSeed": 3,
   "placeTypes": [
     "Country",
     "Territory",

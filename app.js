@@ -97,14 +97,28 @@
     }
     const names = cfg.walkers || {};
     const ids = [...new Set([...Object.keys(names), ...Object.keys(raw)])];
-    return ids.map((id) => ({ id, name: names[id] || id.charAt(0).toUpperCase() + id.slice(1), days: raw[id] || {} }));
+    const rides = walks.cycling || {};
+    return ids.map((id) => ({ id, name: names[id] || id.charAt(0).toUpperCase() + id.slice(1), days: raw[id] || {}, ride: rides[id] || {} }));
   }
+  // Cycling counts at a fraction of walking (config "cyclingWeight", default 1/3), so a long ride helps without swamping the walking.
+  const cycleWeight = () => (Number.isFinite(+cfg.cyclingWeight) && +cfg.cyclingWeight >= 0 ? +cfg.cyclingWeight : 1 / 3);
+  const weightedDays = (w) => {
+    const out = { ...w.days };
+    for (const [d, m] of Object.entries(w.ride || {})) out[d] = (+out[d] || 0) + +m * cycleWeight();
+    return out;
+  };
   const familyDays = () => {
     const sum = {};
-    for (const w of WALKERS) for (const [d, m] of Object.entries(w.days)) sum[d] = (sum[d] || 0) + +m;
+    for (const w of WALKERS) for (const [d, m] of Object.entries(weightedDays(w))) sum[d] = (sum[d] || 0) + +m;
     return sum;
   };
-  const daysFor = (who) => (who === "family" ? familyDays() : (WALKERS.find((w) => w.id === who) || { days: {} }).days);
+  const daysFor = (who) => (who === "family" ? familyDays() : weightedDays(WALKERS.find((w) => w.id === who) || { days: {}, ride: {} }));
+  // actual walking and cycling miles (since the start date) for whoever is on screen
+  const splitFor = (who) => {
+    const sel = who === "family" ? WALKERS : WALKERS.filter((w) => w.id === who);
+    const sum = (m) => Object.entries(m || {}).filter(([d]) => d >= cfg.startDate && d <= today).reduce((t, [, v]) => t + +v, 0);
+    return { walk: sel.reduce((t, w) => t + sum(w.days), 0), ride: sel.reduce((t, w) => t + sum(w.ride), 0) };
+  };
   const isFamily = () => state.who === "family";
   const whoName = () => (isFamily() ? "The family" : WALKERS.find((w) => w.id === state.who)?.name || state.who);
 
@@ -149,7 +163,10 @@
     document.title = cfg.title;
     $("#subtitle").textContent = cfg.subtitle || "";
     $("#since").textContent = `${isFamily() ? "Family passport" : `${whoName()}'s passport`} · since ${nice(cfg.startDate)}`;
-    $("#total-unit").textContent = isFamily() ? "miles walked together" : "miles walked";
+    const sp = splitFor(state.who);
+    $("#total-unit").textContent = isFamily() ? "miles together" : "miles";
+    $("#split").hidden = sp.ride <= 0;
+    $("#split").textContent = sp.ride > 0 ? `${fmt(sp.walk, 1)} walking + ${fmt(sp.ride, 1)} cycling, counted at ${fmt(sp.ride * cycleWeight(), 1)}` : "";
     $("#total").textContent = fmt(total, total < 100 ? 1 : 0);
     $("#week").textContent = `${fmt(week, 1)} mi`;
     $("#pace").textContent = `${fmt(pace, 1)} mi`;
@@ -184,7 +201,7 @@
     box.hidden = false;
     const weekStart = addDays(today, -6);
     const rows = WALKERS.map((w) => {
-      const ds = Object.entries(w.days).filter(([d]) => d >= cfg.startDate && d <= today);
+      const ds = Object.entries(weightedDays(w)).filter(([d]) => d >= cfg.startDate && d <= today);
       const all = ds.reduce((s, [, m]) => s + +m, 0);
       const week = ds.filter(([d]) => d >= weekStart).reduce((s, [, m]) => s + +m, 0);
       const stamps = ROUTE.filter((p) => p.end <= all + 1e-9).length;

@@ -161,3 +161,6 @@ a { color: var(--teal); }
 .race .r-week { font-weight: 600; font-variant-numeric: tabular-nums; }
 .race .r-sub { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
 .crown { font-size: 15px; }
+
+.split { margin: 6px 0 0; }
+.split[hidden] { display: none; }
