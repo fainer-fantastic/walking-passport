@@ -29,7 +29,57 @@
 
   const state = { view: "next", focus: null, chip: store.get("chip", "all"), allStamps: false, who: "family" };
   const STAMP_LIMIT = 30;
-  let C, BASE, P, crossed, next, total, pace, map, world, overlay, cfg, WALKERS;
+  let C, BASE, ROUTE, P, crossed, next, total, pace, map, world, overlay, cfg, WALKERS;
+
+  // ---------- the route ----------
+  // A fixed, shuffled order that mixes tiny, small and big places. Big places grow with the
+  // journey: a leg can be at most 30% of the miles already covered (never less than 120), and
+  // a "big" leg is drawn from the top of that range, and a "giant" leg is the biggest place
+  // within it. So the US or Russia come after some thousands of miles, not in week two and
+  // not decades away. Change routeSeed in config.json for a different shuffle.
+  function mulberry32(a) {
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function buildRoute(places) {
+    const measure = (p) => (cfg.measure === "milesIslands" ? p.milesIslands : p.miles);
+    const all = places.filter((p) => cfg.placeTypes.includes(p.kind)).map((p) => ({ ...p, across: measure(p) }))
+      .sort((a, b) => a.across - b.across || (a.id < b.id ? -1 : 1));
+    let route;
+    if (cfg.routeStyle === "smallest-first") route = all;
+    else {
+      const rand = mulberry32(cfg.routeSeed ?? 1);
+      const pool = all.filter((p) => p.kind !== "Continent");
+      const finale = all.filter((p) => p.kind === "Continent");
+      const pattern = cfg.routePattern || ["small", "tiny", "big", "small", "giant", "tiny", "small", "big", "small", "tiny"];
+      const fallbacks = { tiny: ["tiny", "small", "anyBig"], small: ["small", "tiny", "anyBig"], big: ["big", "anyBig", "small", "tiny"], giant: ["giant"] };
+      route = [];
+      let traveled = 0;
+      while (pool.length) {
+        const cap = Math.max(120, traveled * 0.3);
+        const band = {
+          tiny: (p) => p.across < 15,
+          small: (p) => p.across >= 15 && p.across < 120,
+          big: (p) => p.across >= Math.max(120, cap * 0.5) && p.across <= cap, // big legs grow with the journey
+          anyBig: (p) => p.across >= 120 && p.across <= cap,
+        };
+        let cands = [];
+        for (const k of fallbacks[pattern[route.length % pattern.length]] || fallbacks.small) {
+          // "giant": the biggest place you're now eligible for, so the famous big ones arrive on time
+          cands = k === "giant" ? pool.filter(band.anyBig).slice(-1) : pool.filter(band[k]);
+          if (cands.length) break;
+        }
+        if (!cands.length) cands = [pool.find((p) => p.across > cap) || pool[0]];
+        const pick = cands[Math.floor(rand() * cands.length)];
+        pool.splice(pool.indexOf(pick), 1);
+        route.push(pick);
+        traveled += pick.across;
+      }
+      route.push(...finale);
+    }
+    let end = 0;
+    return route.map((p) => { const start = end; end += p.across; return { ...p, start, end }; });
+  }
+  const legFrac = (p) => Math.max(0, Math.min(1, (total - p.start) / p.across));
 
   async function getJSON(url, fresh) {
     const r = await fetch(fresh ? `${url}?t=${Date.now()}` : url, { cache: fresh ? "no-store" : "default" });
@@ -64,16 +114,12 @@
       .sort(([a], [b]) => (a < b ? -1 : 1));
     total = days.reduce((s, [, m]) => s + +m, 0);
 
-    const measure = (p) => (cfg.measure === "milesIslands" ? p.milesIslands : p.miles);
-    P = BASE.map((p) => ({ ...p, across: measure(p) }))
-      .filter((p) => cfg.placeTypes.includes(p.kind))
-      .sort((a, b) => a.across - b.across || a.name.localeCompare(b.name));
-
-    // date each place was crossed: first day the running total reached its width
+    // each place is a leg of the route: it's crossed once you've walked its full width after the place before it
+    P = ROUTE.map((p) => ({ ...p }));
     let run = 0, i = 0;
     for (const [d, m] of days) {
       run += +m;
-      while (i < P.length && P[i].across <= run + 1e-9) P[i++].crossedOn = d;
+      while (i < P.length && P[i].end <= run + 1e-9) P[i++].crossedOn = d;
     }
     crossed = P.slice(0, i);
     next = P[i] || null;
@@ -87,7 +133,7 @@
   }
 
   const eta = (p) => {
-    const toGo = p.across - total;
+    const toGo = p.end - total;
     if (toGo <= 0) return "today";
     if (pace <= 0.05) return "—";
     return nice(addDays(today, Math.ceil(toGo / pace)));
@@ -141,7 +187,7 @@
       const ds = Object.entries(w.days).filter(([d]) => d >= cfg.startDate && d <= today);
       const all = ds.reduce((s, [, m]) => s + +m, 0);
       const week = ds.filter(([d]) => d >= weekStart).reduce((s, [, m]) => s + +m, 0);
-      const stamps = BASE.filter((p) => cfg.placeTypes.includes(p.kind) && (cfg.measure === "milesIslands" ? p.milesIslands : p.miles) <= all).length;
+      const stamps = ROUTE.filter((p) => p.end <= all + 1e-9).length;
       return { ...w, all, week, stamps };
     });
     const famAll = rows.reduce((s, r) => s + r.all, 0) || 1;
@@ -212,7 +258,7 @@
 
     const [a, b] = p.ends;
     if (mode === "next") {
-      const f = Math.max(0, Math.min(1, total / p.across));
+      const f = legFrac(p);
       L.polyline(greatCircle(a, b), { color: ink, weight: 2, dashArray: "4 6", opacity: 0.55 }).addTo(overlay);
       if (f > 0) L.polyline(greatCircle(a, b, 0, f), { color: stamp, weight: 4, lineCap: "round" }).addTo(overlay);
       const here = greatCircle(a, b, f, f, 1)[0];
@@ -263,12 +309,12 @@
     if (!p) { el.innerHTML = `<p class="empty">Every place on the list is stamped. Remarkable walking.</p>`; return; }
     const isNext = mode === "next";
     const label = isNext ? "Up next" : mode === "last" ? "Just crossed" : "Passport stamp";
-    const f = Math.max(0, Math.min(1, total / p.across));
+    const f = legFrac(p);
     const pct = Math.floor(f * 100);
     const done = !!dined()[p.id];
     const facts = isNext
       ? `<div><span class="muted">Across</span><b>${fmtMi(p.across)} mi</b></div>
-         <div><span class="muted">To go</span><b>${fmtMi(Math.max(0, p.across - total))} mi</b></div>
+         <div><span class="muted">To go</span><b>${fmtMi(Math.max(0, p.end - total))} mi</b></div>
          <div><span class="muted">At this pace</span><b>${esc(eta(p))}</b></div>`
       : `<div><span class="muted">Across</span><b>${fmtMi(p.across)} mi</b></div>
          <div><span class="muted">Crossed</span><b>${p.crossedOn ? esc(nice(p.crossedOn)) : "—"}</b></div>`;
@@ -334,7 +380,7 @@
   function renderUpcoming() {
     const list = P.slice(crossed.length, crossed.length + 8);
     $("#upcoming").innerHTML = list.length ? list.map((p, k) => `
-      <li data-k="${k}"><span class="u-name">${esc(p.name)}</span><span class="u-to">${fmtMi(p.across - total)} mi to go</span>
+      <li data-k="${k}"><span class="u-name">${esc(p.name)}</span><span class="u-to">${fmtMi(p.end - total)} mi to go</span>
       <span class="u-kind">${esc(kindLine(p))} · ${fmtMi(p.across)} mi across</span><span class="u-eta">${esc(eta(p))}</span></li>`).join("")
       : `<li class="empty">Nothing left to cross.</li>`;
     $("#upcoming").querySelectorAll("li[data-k]").forEach((li) => li.addEventListener("click", () => {
@@ -386,11 +432,13 @@
 
   // ---------- celebration ----------
   function celebrate() {
-    const key = "seen:" + state.who;
-    const seen = store.get(key, state.who === "family" ? store.get("seen", null) : null);
-    store.set(key, crossed.length);
-    if (seen == null || crossed.length <= seen) return;
-    const fresh = crossed.slice(seen);
+    // remembers which places this passport has already celebrated, so a reshuffled route never goes quiet
+    const key = "seenIds:" + state.who;
+    const seen = store.get(key, null);
+    store.set(key, crossed.map((p) => p.id));
+    if (!Array.isArray(seen)) return;
+    const fresh = crossed.filter((p) => !seen.includes(p.id));
+    if (!fresh.length) return;
     const p = fresh[fresh.length - 1];
     $("#celebrate-title").textContent = isFamily() ? `Together we crossed ${p.name}!` : `${whoName()} crossed ${p.name}!`;
     $("#celebrate-text").textContent = `${fmtMi(p.across)} miles, the whole way across${fresh.length > 1 ? `, plus ${fresh.length - 1} more place${fresh.length > 2 ? "s" : ""} since your last visit` : ""}. ${isFamily() ? "Time to plan a dinner." : "A new stamp in the passport."}`;
@@ -423,6 +471,7 @@
       return;
     }
     BASE = P;
+    ROUTE = buildRoute(BASE);
     WALKERS = loadWalkers(C);
     const fromUrl = new URLSearchParams(location.search).get("who");
     const want = fromUrl || store.get("who", "family");
